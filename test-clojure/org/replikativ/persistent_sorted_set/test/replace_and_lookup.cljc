@@ -534,14 +534,15 @@
     ;; This datom, in particular, exists in the set.
     (is (contains? X [49 42 48]))
     
-    ;; This assertion shows that the set is not sorted by the cmp-datoms-avet-quick.
+    ;; This assertion shows that the set is not sorted by the cmp-datoms-avet-replace
+    ;; comparator even if we use that comparator later.
     (is (not (Leaf/isSorted (-> X .root ._keys vec) cmp-datoms-avet-replace)))
 
     (let [;; Let's replace using the cmp-datoms-avet-replace comparator.
-          ;; But we should not expect the binary search of that index or the
+          ;; But we should not expect the binary search of the index or the
           ;; update to be successful because the index is not ordered by
-          ;; that comparator as the previous assertion shows.
-          ;; Nevertheless, this is what is called in Datahike
+          ;; that comparator as the previous assertion showed.
+          ;; Nevertheless, this is what Datahike assumes
           ;; in the function (defn upsert [pset ^Datom datom index-type old-datom])
           Y (set/replace X [50 42 51] [50 42 45] cmp-datoms-avet-replace)]
 
