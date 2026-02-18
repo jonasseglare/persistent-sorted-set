@@ -511,15 +511,7 @@
                     [46 42 45]
                     [49 42 48]
                     [50 42 51]
-                    [50 43 45]
-                    [nil nil nil]
-                    [nil nil nil]
-                    [nil nil nil]
-                    [nil nil nil]
-                    [nil nil nil]
-                    [nil nil nil]
-                    [nil nil nil]
-                    [nil nil nil]])
+                    [50 43 45]])
 
 (deftest avet-replace-test
   (let [X (into (set/sorted-set-by cmp-datoms-avet-quick)
