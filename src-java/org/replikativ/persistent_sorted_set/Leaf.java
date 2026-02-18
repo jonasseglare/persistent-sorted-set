@@ -22,7 +22,7 @@ public class Leaf<Key, Address> extends ANode<Key, Address> implements ISubtreeC
     this(keys.size(), (Key[]) keys.toArray(), settings);
   }
 
-  private static <K> boolean isSorted(List<K> list, Comparator<K> cmp) {
+ public static <K> boolean isSorted(List<K> list, Comparator<K> cmp) {
     for (int i = 1; i < list.size(); i++) {
       if (cmp.compare(list.get(i - 1), list.get(i)) >= 0) return false;
     }
@@ -339,6 +339,8 @@ public class Leaf<Key, Address> extends ANode<Key, Address> implements ISubtreeC
     throw new RuntimeException("Unreachable");
   }
 
+
+    
   @Override
   public ANode[] replace(IStorage storage, Key oldKey, Key newKey, Comparator<Key> cmp, Settings settings) {
     assert 0 == cmp.compare(oldKey, newKey) : "oldKey and newKey must compare as equal (cmp.compare must return 0)";
@@ -351,7 +353,10 @@ public class Leaf<Key, Address> extends ANode<Key, Address> implements ISubtreeC
 
     // Transient: can modify in place
     if (editable()) {
+
       _keys[idx] = newKey;
+
+
       // Recompute stats from final state (after replacement)
       if (measureOps != null && _measure != null) {
         _measure = tryComputeMeasure(storage);

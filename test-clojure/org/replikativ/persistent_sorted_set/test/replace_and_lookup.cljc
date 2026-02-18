@@ -3,7 +3,7 @@
    [org.replikativ.persistent-sorted-set :as set]
    [clojure.test :as t :refer [is are deftest testing]]
    #?(:cljs [org.replikativ.persistent-sorted-set.impl.numeric-stats :as numeric-stats]))
-  #?(:clj (:import [org.replikativ.persistent_sorted_set NumericStats NumericStatsOps])))
+  #?(:clj (:import [org.replikativ.persistent_sorted_set NumericStats NumericStatsOps Leaf])))
 
 #?(:clj (set! *warn-on-reflection* true))
 
@@ -453,3 +453,101 @@
           s2 (set/replace s 2500 7500)]
       (is (= 5000 (set/count-slice s2 nil nil))))))
 
+(defn cmp-datoms-avet-quick
+  "Based on comparator with that name in Datahike"
+  [[e0 a0 v0] [e1 a1 v1]]
+  (compare [a0 v0 e0] [a1 v1 e1]))
+
+(defn cmp-datoms-avet-replace
+  "Based on comparator with that name in Datahike"
+  [[e0 a0 _] [e1 a1 _]]
+  (compare [a0 e0] [a1 e1]))
+
+(def sample-datoms [[40 1 :concept/id]
+                    [3 1 :db/cardinality]
+                    [4 1 :db/doc]
+                    [1 1 :db/ident]
+                    [5 1 :db/index]
+                    [34 1 :db/isComponent]
+                    [7 1 :db/noHistory]
+                    [37 1 :db/tupleAttrs]
+                    [35 1 :db/tupleType]
+                    [36 1 :db/tupleTypes]
+                    [9 1 :db/txInstant]
+                    [6 1 :db/unique]
+                    [2 1 :db/valueType]
+                    [10 1 :db.cardinality/many]
+                    [11 1 :db.cardinality/one]
+                    [8 1 :db.install/attribute]
+                    [12 1 :db.part/sys]
+                    [13 1 :db.part/tx]
+                    [14 1 :db.part/user]
+                    [15 1 :db.type/bigdec]
+                    [16 1 :db.type/bigint]
+                    [17 1 :db.type/boolean]
+                    [19 1 :db.type/cardinality]
+                    [18 1 :db.type/double]
+                    [20 1 :db.type/float]
+                    [22 1 :db.type/instant]
+                    [23 1 :db.type/keyword]
+                    [24 1 :db.type/long]
+                    [21 1 :db.type/number]
+                    [25 1 :db.type/ref]
+                    [26 1 :db.type/string]
+                    [27 1 :db.type/symbol]
+                    [38 1 :db.type/tuple]
+                    [28 1 :db.type/unique]
+                    [29 1 :db.type/uuid]
+                    [30 1 :db.type/valueType]
+                    [31 1 :db.type.install/attribute]
+                    [32 1 :db.unique/identity]
+                    [33 1 :db.unique/value]
+                    [42 1 :relation/concept-1]
+                    [43 1 :relation/concept-2]
+                    [39 1 :relation/id]
+                    [44 1 :webhook/url]
+                    [536870912 9 #inst "1970-01-01T00:00:00.000-00:00"]
+                    [48 40 "qLqq_iDq_Ua4"]
+                    [46 42 45]
+                    [49 42 48]
+                    [50 42 51]
+                    [50 43 45]
+                    [nil nil nil]
+                    [nil nil nil]
+                    [nil nil nil]
+                    [nil nil nil]
+                    [nil nil nil]
+                    [nil nil nil]
+                    [nil nil nil]
+                    [nil nil nil]])
+
+(deftest avet-replace-test
+  (let [X (into (set/sorted-set-by cmp-datoms-avet-quick)
+                sample-datoms)]
+
+    (is (instance? Leaf (.root X)))
+
+    ;; The persistent set is created with the cmp-datoms-avet-quick comparator
+    ;; so of course we expect the keys to be ordered by that comparator
+    (is (Leaf/isSorted (-> X .root ._keys vec) cmp-datoms-avet-quick))
+
+    ;; This datom, in particular, exists in the set.
+    (is (contains? X [49 42 48]))
+    
+    ;; This assertion shows that the set is not sorted by the cmp-datoms-avet-quick.
+    (is (not (Leaf/isSorted (-> X .root ._keys vec) cmp-datoms-avet-replace)))
+
+    (let [;; Let's replace using the cmp-datoms-avet-replace comparator.
+          ;; But we should not expect the binary search of that index or the
+          ;; update to be successful because the index is not ordered by
+          ;; that comparator as the previous assertion shows.
+          ;; Nevertheless, this is what is called in Datahike
+          ;; in the function (defn upsert [pset ^Datom datom index-type old-datom])
+          Y (set/replace X [50 42 51] [50 42 45] cmp-datoms-avet-replace)]
+
+      ;; As a consequence of the replacement, the index has now been corrupted.
+      (is (not (Leaf/isSorted (-> Y .root ._keys vec) cmp-datoms-avet-quick)))
+      
+      ;; As a consequence of the corruption, we cannot find a datom that actually
+      ;; should be there.
+      (is (not (contains? Y [49 42 48]))))))
